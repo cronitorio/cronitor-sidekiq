@@ -101,6 +101,25 @@ class MyJob
 end
 ```
 
+## Error Tracking
+
+With version 6.0 or later of the `cronitor` gem, the server middleware also sends the error of a failed job to Cronitor [error tracking](https://github.com/cronitorio/cronitor-ruby#error-tracking). Set the ingest key of an Error App to turn it on:
+
+```sh
+export CRONITOR_INGEST_KEY='ingest_key_123'
+```
+
+```ruby
+Cronitor.ingest_key = 'ingest_key_123'
+```
+
+- Each failed attempt of a monitored job sends its `fail` telemetry event and one error event. The error event carries the job's monitor key, so the error is shown with the monitor.
+- An error that you capture inside `perform` with `Cronitor.capture_exception` is bound to the job's monitor too. If the job then raises the same error, it is not sent a second time.
+- Jobs with Cronitor disabled (see above) send no error events.
+- Set `Cronitor.capture_exceptions = false` to keep telemetry events and send no error events from jobs.
+
+Without an ingest key, or with an older `cronitor` gem, nothing changes.
+
 ## Periodic/Scheduled Jobs
 
 If you are using Sidekiq Enterprise to run [Periodic Jobs](https://github.com/mperham/sidekiq/wiki/Ent-Periodic-Jobs) or are using the popular [sidekiq-scheduler](https://github.com/moove-it/sidekiq-scheduler) gem, you can sync the schedules of those jobs with a single command.

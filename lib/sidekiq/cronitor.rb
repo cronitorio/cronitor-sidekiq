@@ -20,15 +20,20 @@ module Sidekiq::Cronitor
     # @yield the next middleware in the chain or worker `perform` method
     def call(worker, job_payload, queue)
       ping(job_payload: job_payload, state: 'run')
+      bound = capture_errors?(job_payload)
+      previous_job = Cronitor::Capture.bind_job(job_key(job_payload), nil, cronitor(job_payload).env) if bound
 
       result = yield
     rescue => e
       ping(job_payload: job_payload, state: 'fail', message: e.to_s)
+      capture(job_payload, e)
 
       raise e
     else
       ping(job_payload: job_payload, state: 'complete')
       result # to be consistent with client middleware, return results of yield
+    ensure
+      Cronitor::Capture.unbind_job(previous_job) if bound
     end
 
     private
@@ -66,6 +71,19 @@ module Sidekiq::Cronitor
     rescue => e
       Sidekiq.logger.error("[cronitor] unexpected error: worker=#{job_key(job_payload)} error=#{e.message}")
       Sidekiq.logger.error(e.backtrace.first)
+    end
+
+    # Error capture needs a monitored job and a cronitor gem with error tracking (6.0 or later).
+    def capture_errors?(job_payload)
+      Cronitor.respond_to?(:capture_job_exception) && should_ping?(job_payload)
+    end
+
+    def capture(job_payload, error)
+      return unless capture_errors?(job_payload)
+
+      Cronitor.capture_job_exception(error, job_key(job_payload), nil, cronitor(job_payload).env, nil)
+    rescue => e
+      Sidekiq.logger.error("[cronitor] error during capture: worker=#{job_key(job_payload)} error=#{e.message}")
     end
 
     def should_ping?(job_payload)

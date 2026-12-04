@@ -154,4 +154,40 @@ RSpec.describe Sidekiq::Cronitor::ServerMiddleware do
       end
     end
   end
+
+  describe "#call" do
+    let(:error) { RuntimeError.new("card declined") }
+    let(:capture) { double("Cronitor::Capture", bind_job: :previous_job, unbind_job: nil) }
+
+    before do
+      Cronitor.api_key = "fake_key"
+      allow_any_instance_of(Cronitor::Monitor).to receive(:ping)
+      stub_const("Cronitor::Capture", capture)
+      allow(Cronitor).to receive(:capture_job_exception)
+    end
+
+    it "captures the error of a failed job for the job's monitor and re-raises it" do
+      expect { subject.call(nil, job_payload, "default") { raise error } }.to raise_error(error)
+
+      expect(Cronitor).to have_received(:capture_job_exception).with(error, "DummyWorker", nil, anything, nil)
+    end
+
+    it "binds captures made inside the job to the job's monitor" do
+      expect(subject.call(nil, job_payload, "default") { :done }).to eq :done
+
+      expect(capture).to have_received(:bind_job).with("DummyWorker", nil, anything)
+      expect(capture).to have_received(:unbind_job).with(:previous_job)
+    end
+
+    context "when Cronitor is disabled for the job" do
+      let(:job_options) { { "cronitor_disabled" => true } }
+
+      it "does not capture the error" do
+        expect { subject.call(nil, job_payload, "default") { raise error } }.to raise_error(error)
+
+        expect(Cronitor).not_to have_received(:capture_job_exception)
+        expect(capture).not_to have_received(:bind_job)
+      end
+    end
+  end
 end
