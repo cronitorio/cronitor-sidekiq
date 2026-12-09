@@ -63,11 +63,7 @@ module Sidekiq
         return if @deprecation_warned
 
         @deprecation_warned = true
-        begin
-          Kernel.warn(DEPRECATION_MESSAGE, category: :deprecated)
-        rescue ArgumentError
-          Kernel.warn(DEPRECATION_MESSAGE)
-        end
+        Kernel.warn(DEPRECATION_MESSAGE)
       rescue StandardError
         nil
       end

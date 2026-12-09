@@ -220,21 +220,18 @@ RSpec.describe Sidekiq::Cronitor do
       described_class.instance_variable_set(:@deprecation_warned, @previous_warned)
     end
 
-    it "emits one deprecation warning per process" do
-      expect(Kernel).to receive(:warn)
-        .with(described_class::DEPRECATION_MESSAGE, category: :deprecated)
-        .once
+    it "prints one deprecation line per process under default warning flags" do
+      out = StringIO.new
+      original = $stderr
+      $stderr = out
+      begin
+        described_class.emit_deprecation_warning!
+        described_class.emit_deprecation_warning!
+      ensure
+        $stderr = original
+      end
 
-      described_class.emit_deprecation_warning!
-      described_class.emit_deprecation_warning!
-    end
-
-    it "falls back to plain warn when category: is not supported" do
-      allow(Kernel).to receive(:warn).with(described_class::DEPRECATION_MESSAGE, category: :deprecated)
-                                     .and_raise(ArgumentError, "unknown keyword: :category")
-      expect(Kernel).to receive(:warn).with(described_class::DEPRECATION_MESSAGE).once
-
-      described_class.emit_deprecation_warning!
+      expect(out.string.scan(described_class::DEPRECATION_MESSAGE).length).to eq(1)
     end
 
     it "never raises from the warning" do

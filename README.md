@@ -31,6 +31,8 @@
 
 3. **Keep your existing job options and configuration:** `cronitor_key`, `cronitor_disabled`, `cronitor_enabled`, and `Cronitor.auto_discover_sidekiq` (`CRONITOR_AUTO_DISCOVER_SIDEKIQ`) are unchanged.
 
+> **Behavior change:** with sidekiq-cronitor 3.x, jobs were monitored only after you added the middleware yourself. Now the middleware is registered automatically in every Sidekiq server process that loads `cronitor`, so apps that required the gem without registering it (for example only for schedule sync, or a conditional `chain.add`) will start pinging. Set `Cronitor::Sidekiq.auto_enable = false` (before Sidekiq starts) to keep the old opt-in behavior, or `Cronitor.auto_discover_sidekiq = false` to limit monitoring to jobs that opt in.
+
 4. **Update periodic/scheduled job sync calls** (if you use Sidekiq Enterprise Periodic Jobs or `sidekiq-scheduler`):
 
    ```ruby
